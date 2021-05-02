@@ -132,8 +132,9 @@ def create_new_prediction(models: List[str] = (),
 
 ## Things to consider/ Future work
 * Tests have not been written for this pipeline. Things to try breaking for tests:
-  * Uploading different files/model types via both the postman endpoint and the front end
+  * Uploading different files/model types via both the postman endpoint and the front-end.
   * Changing the `model_type` parameter in `config.py` to be something other than video, audio, image.
+  * Uploading broken files and making sure the POST request fails. 
 * Currently there are two different endpoints for `/list/image` and `/list/video`. These can be combined and can take a `type` parameter.
 * Currently there are also two different front-end views for Image and Video. These can also be combined, and the front-end `Upload` page can be re-designed to swap intuitively between different model types.
 * There is type checking in place for the `UniversalMLPredictionObject` and `MicroserviceConnection` (may soon be deleted) in `dependency.py`. There is opportunity to refine this by changing the `available_types` list into an enum object.
@@ -142,3 +143,4 @@ def create_new_prediction(models: List[str] = (),
 * We can un-abstract the Docker file, and have each Microservice require their own docker file. This will work if the majority of models require their own docker requirements, which may happen as we incorporate video and audio models. 
 * We made use of the `filetype` library here. Its accuracy has not been tested.
 * If `filetype` is highly accurate, we could use it to enable users to upload several different filetypes at once, and sort them in the back-end. This gets into issues of ethics around security vs privacy, that need to be carefully considered before implementing this feature.
+* In Postman, the `/predict` endpoint sometimes fails because the content-type header is inaccurate. Especially with video. We have fixed this in the past by showing the hidden headers in postman and un-checking and re-checking `content-type` so that it refactors to the correct header.

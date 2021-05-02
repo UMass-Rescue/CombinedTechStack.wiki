@@ -5,10 +5,12 @@ Because video, image, and audio files are processed very similarly, these have b
 
 | File Name | Description |
 | ----------- | ----------- |
-| server/dependency.py | Added object_collection & UniversalMLPredictionObject object with a "type" field|
+| server/dependency.py | Added object_collection & UniversalMLPredictionObject object with a type-checked "type" field|
 | server/db_connection.py | Added object_collection functions |
 | server/routers/prediction.py | Modified endpoint predict, and get result, added endpoint for listing models by video/image|
 | server/prediction_worker/utility/main.py | Updated predict function to be object agnostic |
+| prediction/models/PredictionVideoTemplate | An example video template using opencv2 and a custom dockerfile |
+| prediction/models/**/config.py| Added a requirement for `model_type` field. |
 | client/src/views/ImportVideo | Added two files to copy the Image Upload page in the back-end |
 | client/src/components/VideoDropzone/VideoDropzone.js | Mimics the ImageDropzone, but for video |
 
@@ -25,10 +27,10 @@ Params:
 Return:
 List of hashes for different files, example below: 
 ```
-{
+prediction objects: {[
        "bd931a6a2262fbab85c18b5a9bfa5a78",
        "cd931a6a2widjfidf5c18b5a9bfa5a78"
-}
+]}
 ```
 
 
@@ -48,11 +50,6 @@ def create_new_prediction(models: List[str] = (),
     :return: Unique keys for each object uploaded in objects.
     """
 
-    # models = p.models
-    # model_type = p.model_type
-    # objects = p.objects
-
-
     # Start with error checking on the models list.
     # Ensure that all desired models are valid.
     if not models:
@@ -62,7 +59,8 @@ def create_new_prediction(models: List[str] = (),
     for model in models:
         if model not in get_available_prediction_models():
             invalid_models.append(model)
-        if not model in get_models_by_type(model_type): #make sure correct model type selected
+        # make sure models alighn with the model_type
+        if not model in get_models_by_type(model_type): 
             invalid_models.append(model)
 
     if invalid_models:
@@ -75,7 +73,6 @@ def create_new_prediction(models: List[str] = (),
     buffer_size = 65536  # Read object data in 64KB Chunks for hashlib
     hashes_md5 = {}
 
-    #TODO: check file type and make sure it aligns with model type
     # Process uploaded objects
     for upload_file in objects:
         file = upload_file.file
@@ -134,8 +131,13 @@ def create_new_prediction(models: List[str] = (),
 ```
 
 ## Things to consider/ Future work
+* Tests have not been written for this pipeline. Things to try breaking for tests:
+  * Uploading different files/model types via both the postman endpoint and the front end
+  * Changing the `model_type` parameter in `config.py` to be something other than video, audio, image.
 * Currently there are two different endpoints for `/list/image` and `/list/video`. These can be combined and can take a `type` parameter.
-* Currently there are also two different front-end views for Image and Video. These can also be combined, and the front-end `Upload` page can be re-designed to swap intuitively between different model types. 
+* Currently there are also two different front-end views for Image and Video. These can also be combined, and the front-end `Upload` page can be re-designed to swap intuitively between different model types.
+* There is type checking in place for the `UniversalMLPredictionObject` and `MicroserviceConnection` (may soon be deleted) in `dependency.py`. There is opportunity to refine this by changing the `available_types` list into an enum object.
+* There is no check in place to ensure the `model_type` parameter in a microservice's `config.py` is constrained to relevant types. This can be added. See above bullet for guidance.
 * We can modify the `/predict` endpoint so that when a video comes in, it is converted to audio and text as well, as per the user's request (this would involve thinking about the front-end UI first, and what is the most intuitive way to present options to the investigator before tackling the back-end)
 * We can un-abstract the Docker file, and have each Microservice require their own docker file. This will work if the majority of models require their own docker requirements, which may happen as we incorporate video and audio models. 
 * We made use of the `filetype` library here. Its accuracy has not been tested.

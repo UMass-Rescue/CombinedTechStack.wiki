@@ -6,7 +6,7 @@ Because video, image, and audio files are processed very similarly, these have b
 | File Name | Description |
 | ----------- | ----------- |
 | server/dependency.py | Added object_collection & UniversalMLPredictionObject object with a type-checked "type" field|
-| server/db_connection.py | Added object_collection functions |
+| server/db_connection.py | Added object_collection functions, with type-checking as needed|
 | server/routers/prediction.py | Modified endpoint predict, and get result, added endpoint for listing models by video/image|
 | server/prediction_worker/utility/main.py | Updated predict function to be object agnostic |
 | prediction/models/PredictionVideoTemplate | An example video template using opencv2 and a custom dockerfile |

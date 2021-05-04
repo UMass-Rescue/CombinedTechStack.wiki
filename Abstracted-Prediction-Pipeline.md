@@ -11,7 +11,7 @@ Because video, image, and audio files are processed very similarly, these have b
 | server/prediction_worker/utility/main.py | Updated predict function to be object agnostic |
 | prediction/models/PredictionVideoTemplate | An example video template using opencv2 and a custom dockerfile |
 | prediction/models/**/config.py| Added a requirement for `model_type` field. |
-| client/src/views/ImportVideo | Added two files to copy the Image Upload page in the back-end |
+| client/src/views/ImportVideo | Added two files to copy the Image Upload page in the front-end |
 | client/src/components/VideoDropzone/VideoDropzone.js | Mimics the ImageDropzone, but for video |
 
 ## Server/prediction.py
@@ -135,6 +135,7 @@ def create_new_prediction(models: List[str] = (),
   * Uploading different files/model types via both the postman endpoint and the front-end.
   * Changing the `model_type` parameter in `config.py` to be something other than video, audio, image.
   * Uploading broken files and making sure the POST request fails. 
+* There may be opportunity to speed up certain aspects of this pipeline, especially for larger (video) files. e.g. when hashing, or storing/loading from the docker volume. 
 * Currently there are two different endpoints for `/list/image` and `/list/video`. These can be combined and can take a `type` parameter.
 * Currently there are also two different front-end views for Image and Video. These can also be combined, and the front-end `Upload` page can be re-designed to swap intuitively between different model types.
 * There is type checking in place for the `UniversalMLPredictionObject` and `MicroserviceConnection` (may soon be deleted) in `dependency.py`. There is opportunity to refine this by changing the `available_types` list into an enum object.

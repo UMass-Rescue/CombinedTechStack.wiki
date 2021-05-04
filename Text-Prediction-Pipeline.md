@@ -1,26 +1,26 @@
 # Text Prediction Pipeline
-File Changes:
+
+Text pipeline is integrated within the UniversalMLObject architecture with small variations.
+
+Pipeline:
 
 | File Name | Description |
 | ----------- | ----------- |
-| server/dependency.py | Added Text_collection & UniversalMLText Object |
-| server/db_connection.py | Added text_collection functions |
-| server/routers/prediction.py | Added endpoint predict, get result, and store result |
-| server/prediction_worker/utility/main.py | Updated predict function where takes either image or text |
+| server/dependency.py | Stored inside the Object collection & text_content as optional field |
+| server/db_connection.py | Use object_collection functions |
+| server/routers/prediction.py | Uses object_endpoint to predict, get a result, and store result |
+| server/prediction_worker/utility/main.py | Uses the same predict method as image and other forms of data |
 
 ## Server/prediction.py
 ### Predict Function for text
-Summary: This is an endpoint at ```localhost:5000/model/text/predict```, which receives a list of text files and predict using given models, then store UniversalMLText object in the text_collection
+Summary: This is an endpoint at ```localhost:5000/model/predict```, which receives a list of text files and predict using given models, then store UniversalMLObject in the object_collection.
 
 Params:
-* text_files: A list of txt files, currently has to be a '.txt' file which contains information that needs to be predicted
+* objects: A list of txt files in this case, currently has to be a '.txt' file which contains information that needs to be predicted
 * models: A list of strings which are model names
 * current_user: the username of the current user
-* author: list of string, authors of this text file, default empty
-* audience: list of string, audiences of this text file, default empty
-* text_source: list of string, that describes where this text is from, default empty
-* time_stamp: list of string, different time stamps for this piece of text
-* sequence_id: a string, id used to link with other uploaded files
+* model_type: The type of input files, "text" in this case
+
 
 Return:
 Dictionary with key "text", value is a list of hashes for different files, example below: 
@@ -33,81 +33,33 @@ Dictionary with key "text", value is a list of hashes for different files, examp
 }
 ```
 
+Predict is mostly the same for all types of data. 
+However, when model_type = 'text':
+* Then text_content is stored in UniversalMLObject as str
+* Then calls 'utility.main.predict_object' function with params hash_md5 & text_content
+* Compare to other forms of data, where file_name is passed as param instead of text_content, so prediction worker can access the data in the shared folder by file_name
 
 ```python
-@model_router.post("/text/predict")
-def create_prediction_on_image(text_files: List[UploadFile] = File(...), 
-                                models: List[str] = (), 
-                                current_user: User = Depends(current_user_investigator),
-                                author: List[str] = [], audience: List[str] = [], text_source: List[str]=[],
-                                time_stamp: List[str] = [], sequence_id: str = None
-                                ):
-    """
-    Create a new prediction request for any number of text files
-    """
-    # Start with error checking for the model list
-    if not models:
-        return HTTPException(status_code=400, detail="You must specify models to process images with")
-
-    invalid_models = []
-    for model in models:
-        if model not in settings.available_models:
-            invalid_models.append(model)
-
-    if invalid_models:
-        error_message = "Invalid Models Specified: " + ''.join(invalid_models)
-        return HTTPException(status_code=400, detail=error_message)
-    
-    # Now we must hash each uploaded image
-    # After hashing, we will store the image file on the server.
-
-    # !!!!WARNING no buffur size here, may need based on the file size
-    hashes_md5 = {} # hash md5 based on the text
-    
-    # Read from file and parse the file into string of text
-    # Sign each text a hash_md5, and store the information on the server
-    for text_file in text_files:
-        file_name = text_file.filename
-        file = text_file.file
-        data = file.read() # a string of the text
-        md5 = hashlib.md5()
-        if not data:
-            break
-        md5.update(data)
-        
-        # Give a unique id to this file, and make sure no same id in db
-        # Hash_md5 prevents duplicate objects
-        hash_md5 = md5.hexdigest()
-        hashes_md5[file_name] = hash_md5
-
-        if get_text_by_md5_hash_db(hash_md5):
-            text_object = get_text_by_md5_hash_db(hash_md5)
-        else:  # If image does not already exist in db
-        
-            # Create a UniversalMLImage object to store data
-            text_object = UniversalMLText(**{
-                'file_names': [file_name],
-                'hash_md5': hash_md5,
-                'users': [current_user.username],
-                'text_content': data,
-                'author': author,
-                'audience': audience,
-                'text_source': text_source,
-                'time_stamp': time_stamp,
-                'sequence_id': sequence_id,
-                'models': {}, # ML model results
-                'user_role_able_to_tag': ['admin']
-            })
-
-            # Add created text object to database
-            add_text_db(text_object)
-        
-        # use each model to predict image or text
-        for model in models:
-            dependency.prediction_queues[model].enqueue(
-                # hash = hash_md5, prediction_identifier = new_filename, model_type = "text"
-                'utility.main.predict_model', hash_md5, data, job_id=hash_md5+model+str(uuid.uuid4())
-            )
-
-    return {"texts": [hashes_md5[key] for key in hashes_md5]}
+else:
+  text_content = file_obj.read()
+  text_content = text_content.decode('UTF-8')
+  for model in models:
+    Queue(name=model, connection=redis).enqueue(
+      'utility.main.predict_object', hash_md5, text_content, job_id=hash_md5+model+str(uuid.uuid4())
+    )
 ```
+
+## server/prediction_worker/utility/main.predict_object
+Summary: This function is used by server to call prediction_workers to predict.
+Params: 
+* Object_hash: md5_hashes for the Object
+* prediction_obj: Text is text_content ( str of data), other data has a file_path where can be used to find the data
+
+Output:
+* Prediction result
+* If the prediction failed, an error message printed out in the console 
+
+## Example Text Models
+* Simple_text model is receiving any string and always return Positive: 1 as the result
+* Sentiment_analysis: Hugging face model, determine a piece of text is positive or negative and gives the score
+* NER_analysis: Hugging face model, return named entities from the text including person, location and organizations

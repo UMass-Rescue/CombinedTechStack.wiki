@@ -1,5 +1,5 @@
 # Abstracted Prediction Pipeline
-Because video, image, and audio files are processed very similarly, these have been abstracted into an "object" pipeline. Text prediction is processed slightly differently (as strings as opposed to files), and so have their own pipeline. [An issue](https://github.com/UMass-Rescue/CombinedTechStack/issues/38) has been created to merge the text pipeline into the object pipeline. 
+Because video, image, audio and text files are processed very similarly, these have been abstracted into an "object" pipeline. 
 
 ## File Changes:
 
